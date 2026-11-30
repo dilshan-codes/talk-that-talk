@@ -25,12 +25,12 @@ person is a one-time user who must never be asked to install anything.
 
 ## How it works
 
-**Traveller (Flutter app):** pick language → tap *Start Chat* → app shows a QR code → hand the
+**Traveller (Flutter app):** pick language → tap _Start Chat_ → app shows a QR code → hand the
 phone to the other person → chat, each in your own language.
 
-**Local person (Web app):** scan the QR → pick language → tap *Join* → chat.
+**Local person (Web app):** scan the QR → pick language → tap _Join_ → chat.
 
-**Either side:** tap *End Chat*, or leave it idle for 5 minutes — the conversation is never
+**Either side:** tap _End Chat_, or leave it idle for 5 minutes — the conversation is never
 stored, so there's nothing left to find afterward.
 
 ## Architecture — C4 model
@@ -124,12 +124,12 @@ doesn't support Sinhala at all — so it can't be the fallback for this app's ma
 The tiering below works around that, and handles direct non-English pairs (Korean↔Chinese,
 Japanese↔Sinhala, etc.) the same way it handles English pairs.
 
-| Tier | Engine | Card? | Any-to-any pairs? | Cost | Role |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Your own memory table (Supabase) | No | Yes (whatever's cached) | Free, instant | Catches repeat phrases across all users |
-| 2 | MyMemory | No | Yes, but weaker on non-English pairs | Free, 5K–50K chars/day | First external call, confidence-scored |
-| 3 | Self-hosted NLLB-200 | No (model); host may ask | Yes, direct — 200 languages, no English pivot | Free, bounded by your VM | Main fallback for novel/low-confidence text |
-| 4 | Gemini API (free tier) | No | Yes, strong on major languages | Free, ~1,000 req/day (Flash-Lite) | Last resort only — see caveats below |
+| Tier | Engine                           | Card?                    | Any-to-any pairs?                             | Cost                              | Role                                        |
+| ---- | -------------------------------- | ------------------------ | --------------------------------------------- | --------------------------------- | ------------------------------------------- |
+| 1    | Your own memory table (Supabase) | No                       | Yes (whatever's cached)                       | Free, instant                     | Catches repeat phrases across all users     |
+| 2    | MyMemory                         | No                       | Yes, but weaker on non-English pairs          | Free, 5K–50K chars/day            | First external call, confidence-scored      |
+| 3    | Self-hosted NLLB-200             | No (model); host may ask | Yes, direct — 200 languages, no English pivot | Free, bounded by your VM          | Main fallback for novel/low-confidence text |
+| 4    | Gemini API (free tier)           | No                       | Yes, strong on major languages                | Free, ~1,000 req/day (Flash-Lite) | Last resort only — see caveats below        |
 
 **Why NLLB-200 instead of LibreTranslate:** LibreTranslate (Argos Translate) supports ~30
 languages and Sinhala isn't one of them. NLLB-200 explicitly supports Sinhala (`sin_Sinh`) and
@@ -161,24 +161,24 @@ volume — roughly 30 requests/minute, ~1,000 requests/day. No card required to 
 
 ## Full stack
 
-| Layer | Tech | Role |
-| --- | --- | --- |
-| Traveller client | Flutter (Android/iOS) | Installed app. Creates the session, renders the QR code, chat UI for the traveller. |
-| Local client | React + Vite, on Cloudflare Pages | No install. Chat UI for the local person, reached via the QR link. |
-| Realtime messaging | Supabase Realtime (Broadcast channels) | Messages travel peer-to-peer; nothing persisted. |
-| Session pairing | Supabase Postgres | One `sessions` row per chat: session id + the two language codes. Deleted on explicit End Chat, or after 5 min idle via a scheduled cleanup job. |
-| Translation memory | Supabase Postgres | `translations` table: cached (text, source lang, target lang) → translation. Seeded with ~100–200 common travel phrases, grows from every live translation after. |
-| Translation routing | Supabase Edge Function (Deno) | Checks the memory table, calls MyMemory, reads its confidence score, falls back through NLLB-200 then Gemini in order. |
-| Free translation fallback | NLLB-200 (600M, distilled), self-hosted via CTranslate2 | Runs on the Oracle Cloud free-tier VM. No card, no external cap, any-to-any across 200 languages. |
-| Last-resort translation | Gemini API (free tier) | Used only if NLLB-200 is unreachable or overloaded. See privacy caveat above. |
-| QR codes | `qr_flutter` (Flutter package) | Encodes the session join-URL. Scanned by the phone's own camera app — nothing to build on the web side. |
+| Layer                     | Tech                                                    | Role                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Traveller client          | Flutter (Android/iOS)                                   | Installed app. Creates the session, renders the QR code, chat UI for the traveller.                                                                               |
+| Local client              | React + Vite, on Cloudflare Pages                       | No install. Chat UI for the local person, reached via the QR link.                                                                                                |
+| Realtime messaging        | Supabase Realtime (Broadcast channels)                  | Messages travel peer-to-peer; nothing persisted.                                                                                                                  |
+| Session pairing           | Supabase Postgres                                       | One `sessions` row per chat: session id + the two language codes. Deleted on explicit End Chat, or after 5 min idle via a scheduled cleanup job.                  |
+| Translation memory        | Supabase Postgres                                       | `translations` table: cached (text, source lang, target lang) → translation. Seeded with ~100–200 common travel phrases, grows from every live translation after. |
+| Translation routing       | Supabase Edge Function (Deno)                           | Checks the memory table, calls MyMemory, reads its confidence score, falls back through NLLB-200 then Gemini in order.                                            |
+| Free translation fallback | NLLB-200 (600M, distilled), self-hosted via CTranslate2 | Runs on the Oracle Cloud free-tier VM. No card, no external cap, any-to-any across 200 languages.                                                                 |
+| Last-resort translation   | Gemini API (free tier)                                  | Used only if NLLB-200 is unreachable or overloaded. See privacy caveat above.                                                                                     |
+| QR codes                  | `qr_flutter` (Flutter package)                          | Encodes the session join-URL. Scanned by the phone's own camera app — nothing to build on the web side.                                                           |
 
 ## Why no messages are stored
 
 Messages travel peer-to-peer through a Supabase Realtime broadcast channel — the sessions
 database only ever holds which two languages are paired, not what was said, and that row deletes
 itself within 5 minutes either way (or immediately on End Chat). The translation memory table
-stores translated *phrases* for reuse across users, not a record of who said what to whom or
+stores translated _phrases_ for reuse across users, not a record of who said what to whom or
 when. The one caveat to this promise is the Gemini fallback tier — see above.
 
 ## Local development
