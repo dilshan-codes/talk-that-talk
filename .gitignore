@@ -1,0 +1,27 @@
+# env files (keep examples)
+.env
+.env.*
+!.env.example
+
+# node
+node_modules/
+dist/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+translation-server/models/
+
+# flutter
+mobile/.dart_tool/
+mobile/build/
+
+# supabase CLI
+supabase/.temp/
+supabase/.branches/
+
+# editor / os
+.DS_Store
+.vscode/
+.idea/
