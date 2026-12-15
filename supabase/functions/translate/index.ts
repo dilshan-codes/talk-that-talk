@@ -1,5 +1,7 @@
 import { corsHeaders, json } from '../_shared/cors.ts';
 import { getLang } from '../_shared/languages.ts';
+import { cacheGet } from './cache.ts';
+import { db } from './db.ts';
 
 const MAX_CHARS = 500;
 
@@ -21,8 +23,25 @@ Deno.serve(async (req) => {
   if (text.length > MAX_CHARS) return json({ error: 'too_long' }, 413);
   if (!getLang(source) || !getLang(target)) return json({ error: 'unsupported_language' }, 400);
 
-  // TODO(session): verify the session and its language pair
-  // TODO(cache): tier 1
+  // Only real, active sessions may translate, and only in that session's language pair.
+  const { data: session } = await db
+    .from('sessions')
+    .update({ last_active: new Date().toISOString() }) // also resets the idle timer
+    .eq('id', sessionId)
+    .select('traveller_lang, local_lang')
+    .maybeSingle();
+  if (!session || !session.local_lang) return json({ error: 'invalid_session' }, 403);
+
+  const pair = [session.traveller_lang, session.local_lang];
+  if (!pair.includes(source) || !pair.includes(target)) {
+    return json({ error: 'language_mismatch' }, 403);
+  }
+  if (source === target) return json({ translation: text, engine: 'none' });
+
+  // Tier 1: our own cache
+  const hit = await cacheGet(source, target, text);
+  if (hit) return json(hit);
+
   // TODO(mymemory): tier 2
   // TODO(nllb): tier 3
   // TODO(gemini): tier 4
