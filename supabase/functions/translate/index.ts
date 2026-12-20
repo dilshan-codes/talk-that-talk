@@ -1,7 +1,8 @@
 import { corsHeaders, json } from '../_shared/cors.ts';
 import { getLang } from '../_shared/languages.ts';
-import { cacheGet } from './cache.ts';
+import { cacheGet, cachePut } from './cache.ts';
 import { db } from './db.ts';
+import { myMemory, MYMEMORY_MIN_MATCH } from './mymemory.ts';
 
 const MAX_CHARS = 500;
 
@@ -42,9 +43,17 @@ Deno.serve(async (req) => {
   const hit = await cacheGet(source, target, text);
   if (hit) return json(hit);
 
-  // TODO(mymemory): tier 2
+  // Tier 2: MyMemory, trusted only when it reports a high match
+  const mm = await myMemory(text, source, target);
+  if (mm && mm.match >= MYMEMORY_MIN_MATCH) {
+    await cachePut(source, target, text, mm.translation, 'mymemory');
+    return json({ translation: mm.translation, engine: 'mymemory' });
+  }
+
   // TODO(nllb): tier 3
   // TODO(gemini): tier 4
 
-  return json({ translation: `[stub] ${text}`, engine: 'stub' });
+  // Everything failed: a weak MyMemory guess beats silence
+  if (mm) return json({ translation: mm.translation, engine: 'mymemory-low' });
+  return json({ error: 'translation_failed' }, 502);
 });
